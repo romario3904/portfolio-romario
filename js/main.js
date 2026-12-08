@@ -1,11 +1,26 @@
 // Portfolio JavaScript - TODY Eugène Romario
 // Version sans jQuery - Chargement natif des sections
 
+// Remplacement des images introuvables (écoute en phase de capture :
+// les événements "error" des images ne remontent pas dans le DOM).
+const FALLBACK_IMAGE = 'https://placehold.co/800x500/e2e8f0/3b82f6?text=Image+non+disponible';
+document.addEventListener('error', function(e) {
+    const img = e.target;
+    if (img.tagName === 'IMG' && !img.hasAttribute('data-error-handled')) {
+        img.setAttribute('data-error-handled', 'true');
+        img.src = FALLBACK_IMAGE;
+    }
+}, true);
+
 document.addEventListener('DOMContentLoaded', function() {
-    
-    // Fonction pour charger une section HTML
-    function loadSection(elementId, fileUrl) {
-        return fetch(fileUrl)
+
+    // ===== CHARGEMENT DES SECTIONS =====
+    // En développement, chaque <div data-section="..."> est rempli via fetch().
+    // En production, le build (scripts/build-dist.js) insère déjà le HTML :
+    // il n'y a alors plus de placeholder et rien n'est chargé.
+    function loadSection(placeholder) {
+        const url = placeholder.getAttribute('data-section');
+        return fetch(url)
             .then(response => {
                 if (!response.ok) {
                     throw new Error(`HTTP error! status: ${response.status}`);
@@ -13,203 +28,126 @@ document.addEventListener('DOMContentLoaded', function() {
                 return response.text();
             })
             .then(html => {
-                document.getElementById(elementId).innerHTML = html;
-                return true;
+                placeholder.outerHTML = html;
             })
             .catch(error => {
-                console.error(`Erreur chargement ${fileUrl}:`, error);
-                document.getElementById(elementId).innerHTML = `<div class="alert alert-danger">Erreur chargement de la section</div>`;
-                return false;
+                console.error(`Erreur chargement ${url}:`, error);
+                placeholder.innerHTML = '<div class="alert alert-danger m-3">Erreur de chargement de la section. Ouvrez le site via un serveur web (ex. <code>npx serve</code>).</div>';
             });
     }
-    
-    // Charger toutes les sections
-    const sections = [
-        { id: 'header', url: 'sections/header.html' },
-        { id: 'hero', url: 'sections/hero.html' },
-        { id: 'about', url: 'sections/about.html' },
-        { id: 'skills', url: 'sections/skills.html' },
-        { id: 'projects', url: 'sections/projects.html' },
-        { id: 'contact', url: 'sections/contact.html' },
-        { id: 'footer', url: 'sections/footer.html' }
-    ];
-    
-    let loadedCount = 0;
-    const totalSections = sections.length;
-    
-    sections.forEach(section => {
-        loadSection(section.id, section.url).then(() => {
-            loadedCount++;
-            if (loadedCount === totalSections) {
-                // Toutes les sections sont chargées
-                initializeAll();
-            }
-        });
-    });
-    
+
+    const placeholders = Array.from(document.querySelectorAll('[data-section]'));
+    Promise.all(placeholders.map(loadSection)).then(initializeAll);
+
     function initializeAll() {
-        // Theme management (auto + persisted)
-        function applyTheme(theme) {
-            document.documentElement.setAttribute('data-theme', theme);
-            const toggleBtn = document.getElementById('themeToggleBtn');
-            if (!toggleBtn) return;
+        const navbar = document.querySelector('.navbar');
+        const scrollTopBtn = document.getElementById('scrollTop');
+        const pageSections = document.querySelectorAll('section[id]');
+        const navLinks = document.querySelectorAll('.nav-link');
 
-            const isDark = theme === 'dark';
-            toggleBtn.innerHTML = `<i class="fas fa-${isDark ? 'sun' : 'moon'}"></i>`;
-            toggleBtn.setAttribute('aria-label', isDark ? 'Activer le mode clair' : 'Activer le mode sombre');
-            toggleBtn.setAttribute('title', isDark ? 'Mode clair' : 'Mode sombre');
-        }
-
-        function getPreferredTheme() {
-            const savedTheme = localStorage.getItem('portfolio-theme');
-            if (savedTheme === 'light' || savedTheme === 'dark') return savedTheme;
-            return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        }
-
-        applyTheme(getPreferredTheme());
-
-        const themeToggleBtn = document.getElementById('themeToggleBtn');
-        if (themeToggleBtn) {
-            themeToggleBtn.addEventListener('click', function() {
-                const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
-                const nextTheme = currentTheme === 'dark' ? 'light' : 'dark';
-                localStorage.setItem('portfolio-theme', nextTheme);
-                applyTheme(nextTheme);
-            });
-        }
-
-        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(e) {
-            if (!localStorage.getItem('portfolio-theme')) {
-                applyTheme(e.matches ? 'dark' : 'light');
-            }
-        });
-
-        // Navigation scroll effect
+        // ===== NAVBAR, BOUTON HAUT DE PAGE, LIEN ACTIF =====
         function handleNavbarScroll() {
-            const navbar = document.querySelector('.navbar');
-            const scrollTop = document.getElementById('scrollTop');
-            
-            if (window.scrollY > 50) {
-                navbar?.classList.add('scrolled');
-            } else {
-                navbar?.classList.remove('scrolled');
-            }
-            
-            if (window.scrollY > 300) {
-                scrollTop?.classList.add('active');
-            } else {
-                scrollTop?.classList.remove('active');
-            }
-            
-            // Update active nav link
-            const sections = document.querySelectorAll('section');
-            const navLinks = document.querySelectorAll('.nav-link');
-            
+            navbar?.classList.toggle('scrolled', window.scrollY > 50);
+            scrollTopBtn?.classList.toggle('active', window.scrollY > 300);
+
             let current = '';
-            sections.forEach(section => {
-                const sectionTop = section.offsetTop;
-                const sectionHeight = section.clientHeight;
-                if (window.scrollY >= (sectionTop - 100)) {
+            pageSections.forEach(section => {
+                if (window.scrollY >= section.offsetTop - 100) {
                     current = section.getAttribute('id');
                 }
             });
-            
+
+            // En bas de page, la dernière section doit être active même si elle est courte
+            if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 2 && pageSections.length) {
+                current = pageSections[pageSections.length - 1].getAttribute('id');
+            }
+
             navLinks.forEach(link => {
-                link.classList.remove('active');
-                if (link.getAttribute('href') === `#${current}`) {
-                    link.classList.add('active');
-                }
+                link.classList.toggle('active', link.getAttribute('href') === `#${current}`);
             });
         }
-        
-        // Scroll to top functionality
-        const scrollTopBtn = document.getElementById('scrollTop');
-        if (scrollTopBtn) {
-            scrollTopBtn.addEventListener('click', function() {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-            });
-        }
-        
-        // Animation on scroll
+
+        scrollTopBtn?.addEventListener('click', function() {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+
+        // ===== APPARITION AU SCROLL =====
         function checkVisibility() {
-            const elements = document.querySelectorAll('.fade-in');
-            elements.forEach(element => {
-                const elementTop = element.getBoundingClientRect().top;
-                const windowHeight = window.innerHeight;
-                
-                if (elementTop < windowHeight - 100) {
-                    element.classList.add('visible');
+            const windowHeight = window.innerHeight;
+            document.querySelectorAll('.fade-in:not([data-reveal-scheduled])').forEach(element => {
+                if (element.getBoundingClientRect().top < windowHeight - 100) {
+                    // Délai optionnel (data-delay en ms) pour échelonner l'apparition
+                    element.setAttribute('data-reveal-scheduled', 'true');
+                    const delay = parseInt(element.dataset.delay, 10) || 0;
+                    setTimeout(() => element.classList.add('visible'), delay);
                 }
             });
         }
-        
-        // Smooth scrolling for anchor links
+
+        // ===== DÉFILEMENT FLUIDE VERS LES ANCRES =====
         document.querySelectorAll('a[href^="#"]').forEach(anchor => {
             anchor.addEventListener('click', function(e) {
                 const targetId = this.getAttribute('href');
                 if (targetId === '#') return;
-                
+
                 const targetElement = document.querySelector(targetId);
-                if (targetElement) {
-                    e.preventDefault();
-                    window.scrollTo({
-                        top: targetElement.offsetTop - 80,
-                        behavior: 'smooth'
-                    });
-                    
-                    // Update active nav link
-                    document.querySelectorAll('.nav-link').forEach(link => {
-                        link.classList.remove('active');
-                    });
-                    this.classList.add('active');
+                if (!targetElement) return;
+
+                e.preventDefault();
+                window.scrollTo({
+                    top: targetElement.offsetTop - 80,
+                    behavior: 'smooth'
+                });
+
+                // Mettre en surbrillance uniquement le lien du menu correspondant à la cible
+                // (et non le bouton cliqué, ex. "Voir mes projets")
+                navLinks.forEach(link => {
+                    link.classList.toggle('active', link.getAttribute('href') === targetId);
+                });
+
+                // Refermer le menu mobile s'il est ouvert
+                const navbarCollapse = document.getElementById('navbarNav');
+                if (navbarCollapse?.classList.contains('show') && typeof bootstrap !== 'undefined') {
+                    bootstrap.Collapse.getOrCreateInstance(navbarCollapse, { toggle: false }).hide();
                 }
             });
         });
-        
-        // Contact form submission
+
+        // ===== FORMULAIRE DE CONTACT (Formspree) =====
         const contactForm = document.getElementById('contactForm');
         if (contactForm) {
             contactForm.addEventListener('submit', function(e) {
                 e.preventDefault();
                 const submitBtn = document.getElementById('submitBtn');
                 const originalBtnText = submitBtn.innerHTML;
-                
-                // Validation
+
+                const fields = [
+                    { el: document.getElementById('name'), valid: v => v.trim() !== '' },
+                    { el: document.getElementById('email'), valid: validateEmail },
+                    { el: document.getElementById('subject'), valid: v => v.trim() !== '' },
+                    { el: document.getElementById('message'), valid: v => v.trim() !== '' }
+                ];
+
                 let isValid = true;
-                const nameInput = document.getElementById('name');
-                const emailInput = document.getElementById('email');
-                const subjectInput = document.getElementById('subject');
-                const messageInput = document.getElementById('message');
-                
-                if (nameInput && !nameInput.value.trim()) { isValid = false; nameInput.classList.add('is-invalid'); }
-                else if (nameInput) nameInput.classList.remove('is-invalid');
-                
-                if (emailInput && !validateEmail(emailInput.value)) { isValid = false; emailInput.classList.add('is-invalid'); }
-                else if (emailInput) emailInput.classList.remove('is-invalid');
-                
-                if (subjectInput && !subjectInput.value.trim()) { isValid = false; subjectInput.classList.add('is-invalid'); }
-                else if (subjectInput) subjectInput.classList.remove('is-invalid');
-                
-                if (messageInput && !messageInput.value.trim()) { isValid = false; messageInput.classList.add('is-invalid'); }
-                else if (messageInput) messageInput.classList.remove('is-invalid');
-                
+                fields.forEach(({ el, valid }) => {
+                    if (!el) return;
+                    const ok = valid(el.value);
+                    el.classList.toggle('is-invalid', !ok);
+                    if (!ok) isValid = false;
+                });
+
                 if (!isValid) {
                     showAlert('Veuillez remplir tous les champs correctement.', 'danger');
                     return;
                 }
-                
+
                 submitBtn.disabled = true;
                 submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Envoi en cours...';
-                
-                // Envoi vers Formspree
-                const formData = new FormData(contactForm);
-                
-                fetch('https://formspree.io/f/xeelezwz', {
+
+                fetch(contactForm.action, {
                     method: 'POST',
-                    body: formData,
-                    headers: {
-                        'Accept': 'application/json'
-                    }
+                    body: new FormData(contactForm),
+                    headers: { 'Accept': 'application/json' }
                 })
                 .then(response => {
                     if (response.ok) {
@@ -219,7 +157,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         showAlert('Une erreur est survenue. Veuillez réessayer.', 'danger');
                     }
                 })
-                .catch(error => {
+                .catch(() => {
                     showAlert('Une erreur est survenue. Veuillez réessayer.', 'danger');
                 })
                 .finally(() => {
@@ -228,123 +166,45 @@ document.addEventListener('DOMContentLoaded', function() {
                 });
             });
         }
-        
+
         function validateEmail(email) {
             return /^[^\s@]+@([^\s@]+\.)+[^\s@]+$/.test(email);
         }
-        
+
         function showAlert(message, type = 'success') {
-            const oldAlerts = document.querySelectorAll('.alert-message');
-            oldAlerts.forEach(alert => alert.remove());
-            
+            document.querySelectorAll('.alert-message').forEach(alert => alert.remove());
+
             const alertDiv = document.createElement('div');
             alertDiv.className = `alert-message alert alert-${type === 'success' ? 'success' : 'danger'} alert-dismissible fade show`;
+            alertDiv.setAttribute('role', type === 'success' ? 'status' : 'alert');
             alertDiv.innerHTML = `
-                <strong>${type === 'success' ? '✓ Succès!' : '⚠ Erreur!'}</strong> ${message}
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                <strong>${type === 'success' ? '✓ Succès !' : '⚠ Erreur !'}</strong> ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
             `;
-            
+
             document.body.appendChild(alertDiv);
-            
+
             setTimeout(() => {
                 if (alertDiv.parentNode) alertDiv.remove();
             }, 3000);
         }
-        
-        // Toggle project details
-        const toggleButton = document.getElementById('toggleProjectDetails');
-        const projectDetails = document.getElementById('projectDetails');
-        
-        if (toggleButton && projectDetails) {
-            toggleButton.addEventListener('click', function() {
-                if (projectDetails.style.display === 'none' || projectDetails.style.display === '') {
-                    projectDetails.style.display = 'block';
-                    toggleButton.innerHTML = '<i class="fas fa-chevron-up me-2"></i>Voir moins de détails';
-                    projectDetails.style.opacity = '0';
-                    projectDetails.style.transition = 'opacity 0.5s ease';
-                    setTimeout(() => { projectDetails.style.opacity = '1'; }, 10);
-                    projectDetails.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                } else {
-                    projectDetails.style.opacity = '0';
-                    setTimeout(() => {
-                        projectDetails.style.display = 'none';
-                        toggleButton.innerHTML = '<i class="fas fa-chevron-down me-2"></i>Voir plus de détails';
-                        document.getElementById('projects')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    }, 500);
-                }
-            });
-        }
-        
-        // Toggle secondary project details
-        document.querySelectorAll('.toggle-project-details').forEach(button => {
-            button.addEventListener('click', function() {
-                const targetId = this.getAttribute('data-target');
-                const targetElement = document.getElementById(targetId);
-                
-                if (targetElement.style.display === 'none' || targetElement.style.display === '') {
-                    targetElement.style.display = 'block';
-                    this.innerHTML = '<i class="fas fa-chevron-up me-2"></i>Masquer les détails';
-                    targetElement.style.opacity = '0';
-                    targetElement.style.transform = 'translateY(20px)';
-                    targetElement.style.transition = 'opacity 0.5s ease, transform 0.5s ease';
-                    setTimeout(() => {
-                        targetElement.style.opacity = '1';
-                        targetElement.style.transform = 'translateY(0)';
-                    }, 10);
-                    targetElement.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                } else {
-                    targetElement.style.display = 'none';
-                    this.innerHTML = '<i class="fas fa-chevron-down me-2"></i>Voir plus de détails';
-                }
-            });
-        });
-        
-        // Modals
-        if (typeof bootstrap !== 'undefined') {
-            const showAllBtn = document.getElementById('showAllScreenshots');
-            if (showAllBtn) {
-                showAllBtn.addEventListener('click', () => new bootstrap.Modal(document.getElementById('screenshotsModal')).show());
-            }
-            
-            const showVoitureBtn = document.getElementById('showVoitureScreenshots');
-            if (showVoitureBtn) {
-                showVoitureBtn.addEventListener('click', () => new bootstrap.Modal(document.getElementById('voitureScreenshotsModal')).show());
-            }
 
-            const showAnalanjirofoBtn = document.getElementById('showAnalanjirofoScreenshots');
-            if (showAnalanjirofoBtn) {
-                showAnalanjirofoBtn.addEventListener('click', () => new bootstrap.Modal(document.getElementById('analanjirofoScreenshotsModal')).show());
-            }
-        }
-        // Modal pour le projet DHTML
-        const showDhtmlBtn = document.getElementById('showDhtmlScreenshots');
-        if (showDhtmlBtn && typeof bootstrap !== 'undefined') {
-            showDhtmlBtn.addEventListener('click', () => new bootstrap.Modal(document.getElementById('dhtmlScreenshotsModal')).show());
-        }
-        // Image error handling
-        document.querySelectorAll('img').forEach(img => {
-            img.addEventListener('error', function() {
-                if (!this.hasAttribute('data-error-handled')) {
-                    this.setAttribute('data-error-handled', 'true');
-                    this.src = 'https://placehold.co/800x500/e2e8f0/3b82f6?text=Image+non+disponible';
-                }
+        // ===== ÉCOUTEURS DE SCROLL (limités à une exécution par frame) =====
+        let ticking = false;
+        window.addEventListener('scroll', () => {
+            if (ticking) return;
+            ticking = true;
+            requestAnimationFrame(() => {
+                handleNavbarScroll();
+                checkVisibility();
+                ticking = false;
             });
-        });
-        
-        // Event listeners
-        window.addEventListener('scroll', handleNavbarScroll);
-        window.addEventListener('scroll', checkVisibility);
+        }, { passive: true });
+        window.addEventListener('resize', checkVisibility);
         window.addEventListener('load', checkVisibility);
-        
-        // Initial calls
+
+        // Appels initiaux
         handleNavbarScroll();
         checkVisibility();
-        
-        console.log(`
-🎉 Portfolio de TODY Eugène Romario
-📧 Contact: romarioeugene4@gmail.com
-🎓 Étudiant Master Professionnel - ENI
-💻 Développé avec JavaScript & Bootstrap
-        `);
     }
 });

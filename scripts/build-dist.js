@@ -1,17 +1,11 @@
-const fs = require("fs");
-const path = require("path");
+const fs = require("node:fs");
+const path = require("node:path");
 
 const rootDir = process.cwd();
 const distDir = path.join(rootDir, "dist");
 
-const itemsToCopy = [
-  "index.html",
-  "css",
-  "js",
-  "assets",
-  "sections",
-  "webfonts",
-];
+// Les sections ne sont pas copiées : elles sont insérées directement dans index.html.
+const itemsToCopy = ["css", "js", "assets", "webfonts"];
 
 function ensureCleanDist() {
   fs.rmSync(distDir, { recursive: true, force: true });
@@ -33,6 +27,21 @@ function copyRecursive(srcPath, destPath) {
   fs.copyFileSync(srcPath, destPath);
 }
 
+// Remplace chaque <div data-section="sections/x.html"></div> par le contenu du fichier.
+// La page servie est ainsi complète sans JavaScript (SEO, aperçus de partage, rapidité).
+function inlineSections(html) {
+  return html.replace(
+    /<div data-section="([^"]+)"><\/div>/g,
+    (placeholder, sectionPath) => {
+      const absolutePath = path.join(rootDir, sectionPath);
+      if (!fs.existsSync(absolutePath)) {
+        throw new Error(`Section introuvable: ${sectionPath}`);
+      }
+      return fs.readFileSync(absolutePath, "utf8").trim();
+    }
+  );
+}
+
 function build() {
   ensureCleanDist();
 
@@ -41,12 +50,17 @@ function build() {
     if (!fs.existsSync(source)) {
       throw new Error(`Élément à copier introuvable: ${item}`);
     }
-
-    const destination = path.join(distDir, item);
-    copyRecursive(source, destination);
+    copyRecursive(source, path.join(distDir, item));
   });
 
-  console.log("✅ Build terminé: dossier dist/ prêt pour le déploiement.");
+  const indexHtml = fs.readFileSync(path.join(rootDir, "index.html"), "utf8");
+  const builtHtml = inlineSections(indexHtml);
+  if (builtHtml.includes("data-section=")) {
+    throw new Error("Des sections n'ont pas pu être insérées dans index.html.");
+  }
+  fs.writeFileSync(path.join(distDir, "index.html"), builtHtml);
+
+  console.log("✅ Build terminé: dossier dist/ prêt pour le déploiement (sections intégrées).");
 }
 
 try {
