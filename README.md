@@ -7,8 +7,8 @@ Site statique en HTML, CSS, JavaScript natif et Bootstrap 5, sans framework ni d
 
 - **Accueil** : présentation, téléchargement du CV, liens LinkedIn / GitHub
 - **À propos** : profil et coordonnées
-- **Services** : compétences (web, applications, hébergement)
-- **Projets** : 8 réalisations avec démo en ligne et/ou galerie de captures
+- **Compétences** : frontend, backend, données, outils et DevOps
+- **Projets** : 4 projets détaillés et une grille « Autres projets », avec démo en ligne et/ou galerie de captures
 - **Contact** : formulaire envoyé via [Formspree](https://formspree.io)
 
 ## Structure
@@ -55,7 +55,7 @@ npx serve .          # ou : python -m http.server 8000
 
 ## Modifier le contenu
 
-- **Ajouter un projet** : dupliquer un `<article class="project-featured">` dans `sections/projects.html` et mettre la capture dans `assets/img/<projet>/`.
+- **Ajouter un projet** : dupliquer un `<article class="project-featured">` (projet détaillé) ou une carte `project-card-mini` (grille « Autres projets ») dans `sections/projects.html`. Mettre la capture en WebP dans `assets/img/<projet>/`.
 - **Galerie de captures** : ajouter une modale dans `index.html`, puis un bouton `data-bs-toggle="modal" data-bs-target="#idDeLaModale"` dans le projet.
 - **Animation décalée** : ajouter `data-delay="200"` (en ms) à un élément `.fade-in`.
 - **Couleurs** : variables CSS en tête du bloc « Redesign » de `css/style.css` (`--bg-main`, `--accent-main`…).
