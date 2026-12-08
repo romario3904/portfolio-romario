@@ -1,8 +1,9 @@
 name: CI/CD Portfolio
 
 on:
+  # CI sur toutes les branches ; le déploiement (job "deploy") reste limité à main/master
   push:
-    branches: [main, master]
+    branches: ['**']
   pull_request:
     branches: [main, master]
   workflow_dispatch:
@@ -12,7 +13,8 @@ permissions:
 
 concurrency:
   group: ci-cd-${{ github.ref }}
-  cancel-in-progress: true
+  # Ne jamais interrompre un déploiement en cours sur main/master
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
 
 jobs:
   ci:
