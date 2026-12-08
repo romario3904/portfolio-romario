@@ -43,8 +43,11 @@ body {
     overflow-x: hidden;
 }
 
+/* Pleine largeur, avec une marge latérale proportionnelle à l'écran */
 .container {
-    max-width: 1180px;
+    max-width: 100%;
+    padding-left: clamp(1rem, 4vw, 4rem);
+    padding-right: clamp(1rem, 4vw, 4rem);
 }
 
 html {
