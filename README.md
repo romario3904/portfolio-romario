@@ -1,6 +1,6 @@
 # Portfolio — TODY Eugène Romario
 
-Portfolio de développeur web full stack (étudiant en Master à l'École Nationale d'Informatique, Madagascar).
+Portfolio d'ingénieur full stack, diplômé de l'École Nationale d'Informatique (ENI), Madagascar.
 Site statique en HTML, CSS, JavaScript natif et Bootstrap 5, sans framework ni dépendance npm.
 
 ## Contenu
