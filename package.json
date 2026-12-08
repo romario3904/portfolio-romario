@@ -11,6 +11,6 @@
     "ci": "npm run lint && npm run test && npm run build"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   }
 }
