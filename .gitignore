@@ -22,5 +22,3 @@ yarn-error.log*
 # OS
 .DS_Store
 Thumbs.db
-# Claude Code (réglages locaux)
-.claude/settings.local.json
