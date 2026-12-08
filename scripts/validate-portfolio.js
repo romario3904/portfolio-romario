@@ -17,6 +17,8 @@ const requiredFiles = [
   "css/all.min.css",
   "js/main.js",
   "js/bootstrap.bundle.min.js",
+  "robots.txt",
+  "sitemap.xml",
 ];
 
 const VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);

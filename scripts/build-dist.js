@@ -6,7 +6,7 @@ const rootDir = process.cwd();
 const distDir = path.join(rootDir, "dist");
 
 // Les sections ne sont pas copiées : elles sont insérées directement dans index.html.
-const itemsToCopy = ["css", "js", "assets", "webfonts"];
+const itemsToCopy = ["css", "js", "assets", "webfonts", "robots.txt", "sitemap.xml"];
 
 function ensureCleanDist() {
   fs.rmSync(distDir, { recursive: true, force: true });
