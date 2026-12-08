@@ -1,5 +1,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
+const crypto = require("node:crypto");
 
 const rootDir = process.cwd();
 const distDir = path.join(rootDir, "dist");
@@ -42,6 +43,20 @@ function inlineSections(html) {
   );
 }
 
+// Ajoute une empreinte du contenu aux CSS/JS locaux (ex. js/main.js?v=3f2a9c1b).
+// Quand un fichier change, son URL change : les navigateurs ne peuvent plus
+// servir une ancienne version gardée en cache.
+function addCacheBusting(html) {
+  return html.replace(
+    /(<(?:link|script)\b[^>]*\b(?:href|src)=")((?:css|js)\/[^"?#]+\.(?:css|js))"/g,
+    (match, prefix, assetPath) => {
+      const content = fs.readFileSync(path.join(rootDir, assetPath));
+      const hash = crypto.createHash("sha256").update(content).digest("hex").slice(0, 10);
+      return `${prefix}${assetPath}?v=${hash}"`;
+    }
+  );
+}
+
 function build() {
   ensureCleanDist();
 
@@ -54,7 +69,7 @@ function build() {
   });
 
   const indexHtml = fs.readFileSync(path.join(rootDir, "index.html"), "utf8");
-  const builtHtml = inlineSections(indexHtml);
+  const builtHtml = addCacheBusting(inlineSections(indexHtml));
   if (builtHtml.includes("data-section=")) {
     throw new Error("Des sections n'ont pas pu être insérées dans index.html.");
   }
