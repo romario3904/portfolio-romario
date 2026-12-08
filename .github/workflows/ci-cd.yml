@@ -55,9 +55,13 @@ jobs:
       contents: read
       pages: write
       id-token: write
+    # Un seul déploiement Pages à la fois : un push rapproché attend la fin du précédent
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
 
     steps:
       - name: Checkout
@@ -83,6 +87,18 @@ jobs:
         with:
           path: ./dist
 
+      # GitHub échoue parfois à lire l'artefact juste après son envoi
+      # ("No artifacts named github-pages") : on réessaie une fois après une pause.
       - name: Deploy to GitHub Pages
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+
+      - name: Pause avant nouvelle tentative
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+
+      - name: Deploy to GitHub Pages (nouvelle tentative)
+        id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5
